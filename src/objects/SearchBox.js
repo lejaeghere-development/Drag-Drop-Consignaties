@@ -3,6 +3,14 @@ import { Global } from './global';
 
 const searchBox = document.getElementById('search-box');
 const suggestionsContainer = document.getElementById('suggestions-container');
+
+// Category buttons in index.html map to one drink `type`, except "zuivel":
+// the catalog also uses type "melk" (Cecemel, Inex choco, ...), and there is
+// no separate "melk" button, so those drinks belong under "zuivel" too.
+const CATEGORY_TYPES = { zuivel: ['zuivel', 'melk'] };
+function typesForCategory(category) {
+  return CATEGORY_TYPES[category] || [category];
+}
 export default class SearchBox extends Phaser.GameObjects.Group {
   constructor(game) {
     super(game);
@@ -47,7 +55,7 @@ export default class SearchBox extends Phaser.GameObjects.Group {
         const searchTerm = searchBox.value.trim().toLowerCase();
         let drinkTypes = [];
         if (Global.selectedBottleType != null /* drinkType !== 'all' */) {
-          drinkTypes = [Global.selectedBottleType];
+          drinkTypes = typesForCategory(Global.selectedBottleType);
 
           // searchBox.focus();
         } else {
@@ -162,7 +170,7 @@ export default class SearchBox extends Phaser.GameObjects.Group {
   triggerSearch(drinkType = 'all', v) {
     let drinkTypes = [];
     if (Global.selectedBottleType != null /* drinkType !== 'all' */) {
-      drinkTypes = [Global.selectedBottleType];
+      drinkTypes = typesForCategory(Global.selectedBottleType);
 
       searchBox.focus();
     } else {

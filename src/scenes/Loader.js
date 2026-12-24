@@ -2,6 +2,7 @@ import { sendEmail } from '../objects/api';
 import { shuffle } from '../objects/array-util';
 import { Global } from '../objects/global';
 import { AppLoader } from '../objects/loader_2';
+import { registerBottleTextures } from '../objects/bottle-group';
 import { setScaleFactor } from '../objects/scale_factor';
 // const jsonData = require('../../bottle-data/bottles.json');
 
@@ -70,6 +71,7 @@ export default class Loader extends Phaser.Scene {
       true
     );
     this.load.on('complete', () => {
+      registerBottleTextures(this.textures);
       if (!window.isLoggedIn) {
         window.hideHint = localStorage.getItem('hideHint');
       }

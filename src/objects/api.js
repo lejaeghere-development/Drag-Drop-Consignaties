@@ -4,9 +4,11 @@ import { Global } from './global';
 import { uuid } from 'uuidv4';
 import { getRackCrateQuantities } from './crate-quantities';
 
-const BASE_URL = 'https://drankplanner.deliveryves.be/krattenrek/';
-// const BASE_URL = './';
-// const BASE_URL = 'https://www.apexexp.in/Games/Deliveryves/';
+// Injected at build time by webpack's DefinePlugin (see webpack.config.js).
+// Override with the API_BASE_URL environment variable. The fallback only
+// applies when this module runs outside webpack (e.g. the Node tests).
+const BASE_URL =
+  typeof __API_BASE_URL__ !== 'undefined' ? __API_BASE_URL__ : '/api/';
 
 let imageName = null;
 
@@ -100,17 +102,26 @@ async function updateHintStatus(hideChecked) {
   return JSON.parse(window.atob(res['data']));
 }
 
+// Returns the admin's list of disabled bottles. If the backend is unreachable
+// (e.g. running the frontend locally without PHP), fall back to an empty list
+// so every bottle stays enabled and the game can still start.
 async function fetchCustomInfo() {
-  const res = await axios.get(
-    `${BASE_URL}fetch_custom_info.php`,
-    {},
-    {
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-    }
-  );
-  return JSON.parse(window.atob(res['data']));
+  try {
+    const res = await axios.get(
+      `${BASE_URL}fetch_custom_info.php`,
+      {},
+      {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      }
+    );
+    const data = JSON.parse(window.atob(res['data']));
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    console.warn('fetchCustomInfo failed, enabling all bottles:', error);
+    return [];
+  }
 }
 
 async function saveCustomInfo(customData) {

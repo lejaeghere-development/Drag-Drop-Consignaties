@@ -1,11 +1,25 @@
 const path = require('path');
 const yargs = require('yargs');
+const webpack = require('webpack');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 const FriendlyErrorsWebpackPlugin = require('friendly-errors-webpack-plugin');
 
 const options = yargs.alias('p', 'production').argv;
 const isProduction = options.production;
+
+// Backend base URL used by src/objects/api.js.
+// - Production builds default to the live server.
+// - Development defaults to '/api/', which the dev server proxies to a local
+//   PHP server (API_PROXY_TARGET, default http://localhost:8000). If nothing is
+//   running there, API calls simply fail and never reach production.
+// Override either with the API_BASE_URL environment variable.
+const PRODUCTION_API_BASE_URL =
+  'https://drankplanner.deliveryves.be/krattenrek/';
+const API_BASE_URL =
+  process.env.API_BASE_URL ||
+  (isProduction ? PRODUCTION_API_BASE_URL : '/api/');
+const API_PROXY_TARGET = process.env.API_PROXY_TARGET || 'http://localhost:8000';
 
 const webpackConfig = {
   entry: {
@@ -43,6 +57,10 @@ const webpackConfig = {
   watch: false,
   plugins: [
     new FriendlyErrorsWebpackPlugin(),
+
+    new webpack.DefinePlugin({
+      __API_BASE_URL__: JSON.stringify(API_BASE_URL),
+    }),
 
     new HtmlWebpackPlugin({
       template: './index.html',
@@ -145,6 +163,13 @@ const webpackConfig = {
     // host: "192.168.0.102", // home
     historyApiFallback: true,
     quiet: true,
+    proxy: {
+      '/api': {
+        target: API_PROXY_TARGET,
+        pathRewrite: { '^/api': '' },
+        changeOrigin: true,
+      },
+    },
   },
 };
 
