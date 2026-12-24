@@ -2,7 +2,11 @@ import { CANVAS } from 'phaser';
 import EventEmitter from './event-emitter';
 import { Global } from './global';
 import { setScaleFactor } from './scale_factor';
-import { getBottleGroupTexture, resolveBottleKey } from './bottle-group';
+import {
+  getBottleGroupTexture,
+  getCrate6Texture,
+  resolveBottleKey,
+} from './bottle-group';
 import { getCrateQuantities } from './crate-quantities';
 
 export default class Rack extends Phaser.GameObjects.Group {
@@ -2435,19 +2439,31 @@ export default class Rack extends Phaser.GameObjects.Group {
     }
     let bottleCnt = prefill ? filledBottles.length * 6 : Global.totalBottles;
     if (bottleCnt == 6 || bottleCnt == 12) {
+      // A filled 6-crate is plastic for glass bottles, cardboard otherwise.
+      const isFilled6 = bottleCnt == 6 && filledBottles.length > 0;
+      const crateBack = isFilled6
+        ? getCrate6Texture('back', filledBottles[0])
+        : {
+            texture: 'items',
+            frame:
+              filledBottles.length == 0
+                ? `crate_${bottleCnt}_empty0000`
+                : `crate_${bottleCnt}_back0000`,
+          };
+      const crateFront = isFilled6
+        ? getCrate6Texture('front', filledBottles[0])
+        : { texture: 'items', frame: `crate_${bottleCnt}_front0000` };
       this.crate = this.create(
         this.highlight.x,
         this.highlight.y + 120 * this.scaleFact,
-        'items',
-        filledBottles.length == 0
-          ? `crate_${bottleCnt}_empty0000`
-          : `crate_${bottleCnt}_back0000`
+        crateBack.texture,
+        crateBack.frame
       ).setDepth(1200 + 1 + shelfFactor);
       this.crateFront = this.create(
         this.crate.x,
         this.crate.y,
-        'items',
-        `crate_${bottleCnt}_front0000`
+        crateFront.texture,
+        crateFront.frame
       )
         .setVisible(filledBottles.length > 0)
         .setAlpha(filledBottles.length > 0)

@@ -1,7 +1,11 @@
 import EventEmitter from './event-emitter';
 import { Global } from './global';
 import { setScaleFactor } from './scale_factor';
-import { getBottleGroupTexture, genericFrame } from './bottle-group';
+import {
+  getBottleGroupTexture,
+  getCrate6Texture,
+  genericFrame,
+} from './bottle-group';
 
 export default class Crates extends Phaser.GameObjects.Group {
   constructor(game) {
@@ -252,14 +256,25 @@ export default class Crates extends Phaser.GameObjects.Group {
     this.addCrateTO = setTimeout(() => {
       if (Global.totalBottles == 6 || Global.totalBottles == 12) {
         this.bottleSets = Global.totalBottles == 12 ? 2 : 1;
+        // A 6-crate is plastic for glass bottles, cardboard otherwise.
+        const crate6Bottle =
+          Global.lastBottleKey && Global.lastBottleKey.bottle_key;
+        const crateBack =
+          this.bottleSets == 1
+            ? getCrate6Texture('back', crate6Bottle)
+            : { texture: 'items', frame: `crate_${Global.totalBottles}_back0000` };
+        const crateFront =
+          this.bottleSets == 1
+            ? getCrate6Texture('front', crate6Bottle)
+            : { texture: 'items', frame: 'crate_12_front0000' };
         this.crate = this.create(
           this.extraLeftPer +
             this.extraTop / 4 +
             (Global.lastOrientation == 'portrait' ? 1100 : 700) *
               this.scaleFact /* this.c_w * .5 + 200 * this.scaleFact *-0.5 */,
           this.c_h - this.extraTop - 400 * this.scaleFact,
-          'items',
-          `crate_${Global.totalBottles}_back0000`
+          crateBack.texture,
+          crateBack.frame
         )
           .setDepth(11 + Global.extraDepth)
           .setData('readyToDrag', true)
@@ -271,8 +286,8 @@ export default class Crates extends Phaser.GameObjects.Group {
             (Global.lastOrientation == 'portrait' ? 1100 : 700) *
               this.scaleFact /* this.c_w * .5 + 200 * this.scaleFact *-0.5 */,
           this.c_h - this.extraTop - 400 * this.scaleFact,
-          'items',
-          `crate_${this.bottleSets == 2 ? 12 : Global.totalBottles}_front0000`
+          crateFront.texture,
+          crateFront.frame
         )
           .setDepth(12 + Global.extraDepth + this.bottleSets * 2)
           .setAlpha(0)

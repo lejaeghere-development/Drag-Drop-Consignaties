@@ -174,6 +174,74 @@ function getProductGroupTexture(bottle, frameName) {
   return { texture: groupKey };
 }
 
+// Glass bottles sold per 6 come in a returnable plastic crate, but the atlas
+// only has a cardboard 6-box. Build a plastic 6-crate from the 12-crate: its
+// left and right halves joined, at the exact size of the 6-box frame, so the
+// crate's position and scale code stays unchanged. The texture gets a frame
+// with the cardboard frame's name (`crate_6_<part>0000`) because Rack.js
+// reads the frame name to recognise half-width crates.
+function getPlasticCrate6Texture(part) {
+  const key = `crate_6_plastic_${part}`;
+  const frameName = `crate_6_${part}0000`;
+  if (textureManager.exists(key)) return { texture: key, frame: frameName };
+
+  const target = textureManager.getFrame('items', frameName);
+  const source = textureManager.getFrame('items', `crate_12_${part}0000`);
+  if (!target || !source) return null;
+
+  const width = target.width;
+  const height = target.height;
+  const canvas = textureManager.createCanvas(key, width, height);
+  if (!canvas) return null;
+  const ctx = canvas.getContext();
+  const image = source.source.image;
+  const leftWidth = Math.floor(width / 2);
+  const rightWidth = width - leftWidth;
+  ctx.drawImage(
+    image,
+    source.cutX,
+    source.cutY,
+    leftWidth,
+    source.cutHeight,
+    0,
+    0,
+    leftWidth,
+    height
+  );
+  ctx.drawImage(
+    image,
+    source.cutX + source.cutWidth - rightWidth,
+    source.cutY,
+    rightWidth,
+    source.cutHeight,
+    leftWidth,
+    0,
+    rightWidth,
+    height
+  );
+  canvas.refresh();
+  canvas.add(frameName, 0, 0, 0, width, height);
+  return { texture: key, frame: frameName };
+}
+
+// Texture for the back or front of a 6-bottle crate holding `bottleKey`:
+// the plastic crate for glass bottles, otherwise the cardboard box.
+function getCrate6Texture(part, bottleKey) {
+  const cardboard = { texture: 'items', frame: `crate_6_${part}0000` };
+  if (!textureManager || !bottleKey) return cardboard;
+
+  const key = bottleKey.replace(/_(single|group)$/, '');
+  const bottle = Global.jsonData.find((item) => item.bottle_key === key);
+  if (
+    !bottle ||
+    bottle.generic_type !== 'glass' ||
+    Number(bottle.total_bottles) !== 6
+  ) {
+    return cardboard;
+  }
+  return getPlasticCrate6Texture(part) || cardboard;
+}
+
 function getBottleGroupTexture(bottleKey) {
   const key = bottleKey.replace(/_(single|group)$/, '');
   const bottle = Global.jsonData.find((item) => item.bottle_key === key);
@@ -208,6 +276,7 @@ function resolveBottleKey(key) {
 
 export {
   getBottleGroupTexture,
+  getCrate6Texture,
   genericFrame,
   registerBottleTextures,
   resolveBottleKey,
