@@ -612,6 +612,8 @@ export default class Crates extends Phaser.GameObjects.Group {
     this[`bottle_set${this.filledIndex}`].setAlpha(0);
   }
   removeCrate(callFinalCb = true) {
+    // The crate is placed or discarded: nothing is waiting to be placed.
+    Global.crateCanBeDragged = false;
     this.children.entries.forEach((child) => {
       child.disableInteractive();
     });

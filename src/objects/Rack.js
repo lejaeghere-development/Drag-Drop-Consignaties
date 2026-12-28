@@ -528,6 +528,7 @@ export default class Rack extends Phaser.GameObjects.Group {
                 this.crateSelectedToSwap
               );
               Global.emitter.emit('rack:hide_all_clickable');
+              this.showSlotsForWaitingCrate();
             } else {
               Global.emitter.emit('drop_filled_crate_at', {
                 x: rack.x + posData.x * this.scaleFact,
@@ -599,6 +600,7 @@ export default class Rack extends Phaser.GameObjects.Group {
                     this.crateSelectedToSwap
                   );
                   Global.emitter.emit('rack:hide_all_clickable');
+                  this.showSlotsForWaitingCrate();
                 } else {
                   Global.emitter.emit('drop_filled_crate_at', {
                     x: rack.x,
@@ -952,6 +954,17 @@ export default class Rack extends Phaser.GameObjects.Group {
     });
     this.highlightRef = this.highlight;
     !byPass && (this.crateSelectedToSwap = null);
+  }
+  // Deselecting or moving a crate on the rack hides every empty slot. If a
+  // filled new crate is still waiting to be placed, show the empty slots for
+  // it again; otherwise it can't be placed anymore and the user is stuck.
+  showSlotsForWaitingCrate() {
+    if (!Global.crateCanBeDragged) return;
+    Global.emitter.emit(
+      'rack:highlight_empty_space',
+      false,
+      Global.choosenTotalBottles
+    );
   }
   highlightEmptySpaces(byPass = false, bottlesTotal) {
     if (!(Global.isMobile || true)) return false;
@@ -2753,6 +2766,7 @@ export default class Rack extends Phaser.GameObjects.Group {
         );
         this.crateSelectedToSwap = null;
         this.hideAllClickable();
+        this.showSlotsForWaitingCrate();
         return false;
       }
 
