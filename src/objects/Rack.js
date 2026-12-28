@@ -1031,6 +1031,10 @@ export default class Rack extends Phaser.GameObjects.Group {
       false,
       this.crateSelectedToRemove
     );
+    // The flag only applies to this removal. It used to be reset by the bin,
+    // which is no longer created, so it stayed on and every later deselect
+    // removed the crate instead of putting it back.
+    Global.canDispose = false;
     Global.emitter.emit('rack:hide_all_clickable');
   }
   addCardInfo() {
@@ -1203,6 +1207,7 @@ export default class Rack extends Phaser.GameObjects.Group {
           Global.canDispose = true;
 
           this.checkToPlace(false, child);
+          Global.canDispose = false;
 
           if (parseInt(window.showEmpty) && window.racks >= 2) {
             Global.crateData[`rack2_right_4`]['status'] = 'taken';
@@ -2010,8 +2015,10 @@ export default class Rack extends Phaser.GameObjects.Group {
     // this.shrinkTwn && this.shrinkTwn.remove();
     const bottleCnt = gameObject.getData('bottleCnt');
     let isBigCrate = gameObject.getData('isBigCrate');
+    const restScale = this.getCrateRestScale();
+    const scaleObj = this.getCrateScaleObj(gameObject);
     this.scene.tweens.add({
-      targets: this.scaleObj,
+      targets: scaleObj,
       ease: 'Back.Out',
       value: 1,
       duration: 350,
@@ -2023,7 +2030,7 @@ export default class Rack extends Phaser.GameObjects.Group {
         const crateItems = gameObject.getData('crateItems') || [];
         const allTargets = [gameObject, ...crateItems];
         allTargets.forEach((child) => {
-          child.setScale(child.getData('initScale') * this.scaleObj['value']);
+          child.setScale(restScale * scaleObj['value']);
 
           if (child.getData('filledIndex') !== 0) {
             child.x =
@@ -2054,10 +2061,15 @@ export default class Rack extends Phaser.GameObjects.Group {
     });
   }
   addCrateMask(gameObject, updateDepth) {
+    // Position the mask from the crate itself (it sits 120 below its slot),
+    // not from the shared highlight: another crate selected meanwhile moves
+    // the highlight, which used to put the mask elsewhere and hide the crate.
+    const slotX = gameObject.x;
+    const slotY = gameObject.y - 120 * this.scaleFact;
     this.crateMaskGr = this.scene.add.graphics();
     this.crateMaskGr.setPosition(
-      this.highlight.x - this.highlight.width * this.crate.scaleX,
-      this.highlight.y - this.highlight.height * this.highlight.scaleY * 2
+      slotX - this.highlight.width * this.getCrateRestScale(),
+      slotY - this.highlight.height * this.highlight.scaleY * 2
     );
     this.crateMaskGr.fillStyle(0xff0000, 0.0);
     this.crateMaskGr.fillRect(
@@ -2083,8 +2095,35 @@ export default class Rack extends Phaser.GameObjects.Group {
     const crateItems = gameObject.getData('crateItems') || [];
     const allTargets = [gameObject, ...crateItems];
     allTargets.forEach((child) => {
-      this.scene.tweens.killTweensOf(gameObject);
+      this.scene.tweens.killTweensOf(child);
     });
+    // The select/deselect scale tweens target the crate's scale object.
+    const scaleObj = gameObject.getData('scaleObj');
+    scaleObj && this.scene.tweens.killTweensOf(scaleObj);
+  }
+  // Scale of every part of a crate at rest on the rack, as set by
+  // addCrateOnShelf and onResize.
+  getCrateRestScale() {
+    return this.scaleFact * 0.7;
+  }
+  // Each crate has its own object for its select/deselect scale tweens, so
+  // tweens of different crates can't change each other's size.
+  getCrateScaleObj(gameObject) {
+    let scaleObj = gameObject.getData('scaleObj');
+    if (!scaleObj) {
+      scaleObj = { value: 1 };
+      gameObject.setData('scaleObj', scaleObj);
+    }
+    return scaleObj;
+  }
+  isCrateAnimating(crate) {
+    const tweens = this.scene.tweens;
+    const items = [crate, ...(crate.getData('crateItems') || [])];
+    const scaleObj = crate.getData('scaleObj');
+    return (
+      items.some((item) => tweens.isTweening(item)) ||
+      (scaleObj ? tweens.isTweening(scaleObj) : false)
+    );
   }
   resetCrateOnRack(gameObject) {
     if (gameObject.getData && gameObject.getData('insideRack')) {
@@ -2122,8 +2161,10 @@ export default class Rack extends Phaser.GameObjects.Group {
         });
       });
 
+      const restScale = this.getCrateRestScale();
+      const scaleObj = this.getCrateScaleObj(gameObject);
       this.scene.tweens.add({
-        targets: this.scaleObj,
+        targets: scaleObj,
         ease: 'Back.Out',
         value: 1,
         duration: Global.isMobile ? 150 : 150,
@@ -2135,7 +2176,7 @@ export default class Rack extends Phaser.GameObjects.Group {
           const crateItems = gameObject.getData('crateItems') || [];
           const allTargets = [gameObject, ...crateItems];
           allTargets.forEach((child) => {
-            child.setScale(child.getData('initScale') * this.scaleObj['value']);
+            child.setScale(restScale * scaleObj['value']);
           });
           this.shrinkFact = 1.5 - twn.progress * 0.5;
         }.bind(this),
@@ -2246,6 +2287,9 @@ export default class Rack extends Phaser.GameObjects.Group {
 
       this.crateDragged = true;
 
+      // Stop any running tween first, so positions and scales start from a
+      // settled state.
+      this.killAllTweens(gameObject);
       const crateItems = gameObject.getData('crateItems') || [];
       const allTargets = [gameObject, ...crateItems];
       allTargets.forEach((child) => {
@@ -2263,17 +2307,16 @@ export default class Rack extends Phaser.GameObjects.Group {
         gameObject.getData('maskGr').destroy(true, true);
       }
 
-      allTargets.forEach((child) => {
-        child.setData('initScale', child.scaleX);
-      });
-      this.scaleObj = {
-        value: 1,
-      };
-      this.shrinkTwn && this.shrinkTwn.remove();
+      // Grow from the fixed rest scale, never from the current scale: that
+      // could be a mid-tween value, which then stuck (crates staying too
+      // small or growing with every quick select/deselect).
+      const restScale = this.getCrateRestScale();
+      const scaleObj = this.getCrateScaleObj(gameObject);
+      scaleObj.value = 1;
       gameObject.setData('twnBeforeDelete', true);
 
       this.shrinkTwn = this.scene.tweens.add({
-        targets: this.scaleObj,
+        targets: scaleObj,
         ease: 'Back.Out',
         value: Global.isMobile ? `*=1.1` : `*=1.2`,
         duration: 350,
@@ -2288,7 +2331,7 @@ export default class Rack extends Phaser.GameObjects.Group {
           const crateItems = gameObject.getData('crateItems') || [];
           const allTargets = [gameObject, ...crateItems];
           allTargets.forEach((child) => {
-            child.setScale(child.getData('initScale') * this.scaleObj['value']);
+            child.setScale(restScale * scaleObj['value']);
             if (child.getData('filledIndex') !== 0) {
               child.x =
                 gameObject.x +
@@ -2686,6 +2729,10 @@ export default class Rack extends Phaser.GameObjects.Group {
       (pointer.target && pointer.target.getContext == undefined)
     )
       return false;
+    // Ignore clicks while this crate is still animating (being placed,
+    // selected, deselected, moved or removed). Starting a new animation
+    // halfway left crates at the wrong size or position.
+    if (this.isCrateAnimating(crate)) return false;
 
     Global.crateClickTO = setTimeout(() => {
       const rackIndex = crate.getData('rackInfo')
