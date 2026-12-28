@@ -38,6 +38,11 @@ export default class Bottles extends Phaser.GameObjects.Group {
     this.setVisible(status);
   }
   removeBottle() {
+    // Stop the pending "put the bottle in the crate" timer as well; otherwise
+    // it still fires after the bottle is gone (e.g. when switching to a mixed
+    // crate while the bottle is flying) and leaves the crate in a broken state.
+    this.dragBottleCb && clearTimeout(this.dragBottleCb);
+    this.dragBottleCb = null;
     this.bottleNew && this.bottleNew.destroy(true, true);
     this.bottleTwn && this.bottleTwn.remove();
   }
@@ -84,9 +89,14 @@ export default class Bottles extends Phaser.GameObjects.Group {
       console.log('addBottleaddBottleaddBottleaddBottle');
       this.dragBottleCb && clearTimeout(this.dragBottleCb);
       this.dragBottleCb = setTimeout(() => {
+        this.dragBottleCb = null;
+        // The bottle may have been removed in the meantime.
+        if (!this.bottleNew || !this.bottleNew.scene) return;
         console.log('addBottleaddBottleaddBottleaddBottleCb');
         Global.bottleOnCrate = true;
-        Global.crateCanBeDragged = true;
+        // Don't mark the crate as ready here: Crate.enableCrateToDrag does
+        // that once every bottle set is filled. Setting it for every bottle
+        // let a half-filled (mixed) crate be dropped on the rack.
 
         Global.emitter.emit(
           'crate:check_on_drag',
