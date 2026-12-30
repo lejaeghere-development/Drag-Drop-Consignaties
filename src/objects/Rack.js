@@ -1049,6 +1049,9 @@ export default class Rack extends Phaser.GameObjects.Group {
     // removed the crate instead of putting it back.
     Global.canDispose = false;
     Global.emitter.emit('rack:hide_all_clickable');
+    // Hiding the clickable slots also hid the slots of a filled crate that is
+    // still waiting to be placed, so it could no longer be placed.
+    this.showSlotsForWaitingCrate();
   }
   addCardInfo() {
     for (let i = 1; i <= window.racks; i++) {

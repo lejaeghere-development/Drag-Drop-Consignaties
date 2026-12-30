@@ -555,7 +555,10 @@ export default class Game extends Phaser.Scene {
   }
   resetRackDefaultVal() {
     setTimeout(() => {
-      Global.rackFullInfoShown = false;
+      // Only arm the "racks are full" message when the loaded layout still has
+      // empty slots. A layout that was already full used to show it on the
+      // first select/deselect of a crate.
+      Global.rackFullInfoShown = !Global.isEmptyRemains;
     }, 1000);
   }
   showAddressSelection() {

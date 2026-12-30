@@ -86,7 +86,9 @@ export class AppLoader extends Phaser.GameObjects.Group {
       this.loaderPath.fillPath();
     }
     this.rotateLoader();
-    this.loadLogo(_url);
+    if (_url) {
+      this.loadLogo(_url);
+    }
 
     this.loadPer = this.scene.make
       .text({

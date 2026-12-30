@@ -17,7 +17,9 @@ export default class Loader extends Phaser.Scene {
   init() {
     setScaleFactor.call(this, true);
     this.appLoader = new AppLoader(this);
-    this.appLoader.init(`${this.s3Prefix}/LoaderIcon.png`, 'greycliff-bold');
+    // No loader logo: the old S3 LoaderIcon.png no longer exists (s3Prefix was
+    // never set, so this only produced a 404 for "undefined/LoaderIcon.png").
+    this.appLoader.init(null, 'greycliff-bold');
   }
   loadAssets(v) {
     this.load.image('BG', './assets/BG.png?v=1.0');
@@ -68,11 +70,6 @@ export default class Loader extends Phaser.Scene {
     this.load.image(
       `dummy_group`,
       `./assets/bottles/group/dummy.png?v=${asset_version}`
-    );
-    this.load.plugin(
-      'rextoggleswitchplugin',
-      'https://raw.githubusercontent.com/rexrainbow/phaser3-rex-notes/master/dist/rextoggleswitchplugin.min.js',
-      true
     );
     this.load.on('complete', () => {
       registerBottleTextures(this.textures);
