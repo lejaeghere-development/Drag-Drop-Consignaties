@@ -123,7 +123,7 @@ export default class Rack extends Phaser.GameObjects.Group {
     this.rackNavigateIndex = 0;
     this.lastRackNavigateIndex = 0;
 
-    for (i = window.racks; i > 0; i--) {
+    for (let i = window.racks; i > 0; i--) {
       Global.crateData[`rack${i}_left_1`] = {
         status: 'empty',
         filledBottles: null,
@@ -406,7 +406,7 @@ export default class Rack extends Phaser.GameObjects.Group {
       this.rackContainerMaskGr.setDepth(1400);
     }
 
-    for (i = 1; i <= window.racks; i++) {
+    for (let i = 1; i <= window.racks; i++) {
       this[`rack${i}`] = this.create(
         this.c_w -
           this.extraLeftPer -
@@ -3066,7 +3066,7 @@ export default class Rack extends Phaser.GameObjects.Group {
       this.rackInfoTxt.setFontSize(100 * this.scaleFact);
       this.rackInfoTxt.setPosition(this.c_w * 0.5, this.arrowRight.y);
     }
-    for (i = 1; i <= window.racks; i++) {
+    for (let i = 1; i <= window.racks; i++) {
       this[`rack${i}`] &&
         this[`rack${i}`].scene &&
         this[`rack${i}`]
