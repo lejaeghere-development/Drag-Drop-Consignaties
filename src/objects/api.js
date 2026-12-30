@@ -10,7 +10,40 @@ import { getRackCrateQuantities } from './crate-quantities';
 const BASE_URL =
   typeof __API_BASE_URL__ !== 'undefined' ? __API_BASE_URL__ : '/api/';
 
+// 'php' (default) or 'odoo' (xx_drankplanner Odoo module, POC). Injected at
+// build time by webpack's DefinePlugin (BACKEND environment variable).
+const IS_ODOO = typeof __BACKEND__ !== 'undefined' && __BACKEND__ === 'odoo';
+
+// The Odoo build has no PHP API (webpack compiles an empty BASE_URL into it):
+// refuse any PHP call that is not routed to Odoo yet, instead of sending it.
+if (IS_ODOO) {
+  axios.interceptors.request.use((config) => {
+    if (/\.php(\?|$)/.test(config.url || '')) {
+      return Promise.reject(
+        new Error(`Not available in the Odoo build: ${config.url}`)
+      );
+    }
+    return config;
+  });
+}
+
 let imageName = null;
+
+// Calls an Odoo JSON-RPC route of the xx_drankplanner module (same-origin,
+// authenticated by the Odoo session cookie).
+async function odooCall(route, params) {
+  const res = await axios.post(route, {
+    jsonrpc: '2.0',
+    method: 'call',
+    params: params || {},
+    id: Date.now(),
+  });
+  if (res.data && res.data.error) {
+    const data = res.data.error.data || {};
+    throw new Error(data.message || res.data.error.message || 'Odoo error');
+  }
+  return res.data ? res.data.result : undefined;
+}
 
 class PayloadEncodingError extends Error {
   constructor(cause) {
@@ -62,10 +95,20 @@ async function createUser() {
 }
 
 async function logout() {
+  if (IS_ODOO) {
+    // Leave through the Odoo logout; never resolve, so callers don't navigate
+    // to the PHP login page in the meantime.
+    window.location.href = '/web/session/logout?redirect=/';
+    return new Promise(() => {});
+  }
   const res = await axios.get(`${BASE_URL}logout.php`);
 }
 
 async function updateInfo(email, showEmpty, racks) {
+  if (IS_ODOO) {
+    // POC: display preferences are not stored in Odoo yet.
+    return {};
+  }
   const res = await axios.post(
     `${BASE_URL}update_info_status.php`,
     {
@@ -85,6 +128,10 @@ async function updateInfo(email, showEmpty, racks) {
 }
 
 async function updateHintStatus(hideChecked) {
+  if (IS_ODOO) {
+    // POC: the hint preference is not stored in Odoo yet.
+    return {};
+  }
   const res = await axios.post(
     `${BASE_URL}update_hint_status.php`,
     {
@@ -107,6 +154,10 @@ async function updateHintStatus(hideChecked) {
 // so every bottle stays enabled and the game can still start.
 async function fetchCustomInfo() {
   try {
+    if (IS_ODOO) {
+      const data = await odooCall('/drankplanner/custom_info', {});
+      return Array.isArray(data) ? data : [];
+    }
     const res = await axios.get(
       `${BASE_URL}fetch_custom_info.php`,
       {},
@@ -187,6 +238,15 @@ async function updateData() {
   Global.dataToSent['combination'] = JSON.stringify(
     Global.dataToSent['combination']
   );
+
+  if (IS_ODOO) {
+    return odooCall('/drankplanner/layout/save', {
+      address_id: Global.dataToSent['addressID'],
+      combination: Global.dataToSent['combination'],
+      combination2: Global.dataToSent['combination2'],
+      rack1Visible: Global.dataToSent['rack1Visible'],
+    });
+  }
 
   const res = await axios.post(
     `${BASE_URL}data.php`,
@@ -290,6 +350,18 @@ async function sendEmail(
     }
   });
 
+  if (IS_ODOO) {
+    // Instead of an e-mail with a screenshot: a note on the layout in Odoo.
+    return odooCall('/drankplanner/order', {
+      address_id: Global.addressID,
+      comments: comments,
+      drinks,
+      prevdrinks,
+      koffie: Global.koffieItems,
+      prevKoffie: Global.prevkoffieItems,
+    });
+  }
+
   const data = encodeJsonToBase64({
     uid: localStorage.getItem('uuid'),
     name: name,
@@ -324,6 +396,10 @@ async function sendEmail(
 }
 
 async function saveImage(base64_image) {
+  if (IS_ODOO) {
+    // POC: no screenshot upload; the order is recorded as a note in Odoo.
+    return;
+  }
   imageName = uuid();
   const blob = base64_image;
 
@@ -380,6 +456,11 @@ async function dorecoverPassword(tempCode, password) {
 }
 
 async function getAddresBasedCombination() {
+  if (IS_ODOO) {
+    return odooCall('/drankplanner/layout/get', {
+      address_id: Global.addressID,
+    });
+  }
   const res = await axios.post(
     `${BASE_URL}getAddresBasedCombination.php`,
     {

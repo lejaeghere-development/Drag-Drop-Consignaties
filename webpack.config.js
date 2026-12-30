@@ -21,6 +21,39 @@ const API_BASE_URL =
   (isProduction ? PRODUCTION_API_BASE_URL : '/api/');
 const API_PROXY_TARGET = process.env.API_PROXY_TARGET || 'http://localhost:8000';
 
+// Which backend src/objects/api.js talks to: 'php' (default, the current PHP API)
+// or 'odoo' (the xx_drankplanner Odoo module, POC). Set with the BACKEND
+// environment variable.
+const BACKEND = process.env.BACKEND || 'php';
+if (!['php', 'odoo'].includes(BACKEND)) {
+  throw new Error(`Unknown BACKEND "${BACKEND}" (expected "php" or "odoo")`);
+}
+const IS_ODOO = BACKEND === 'odoo';
+
+// The Odoo build only uses the xx_drankplanner routes, so no PHP API URL (and
+// certainly not the production one) is compiled into it. api.js refuses any
+// remaining PHP call in that build.
+const COMPILED_API_BASE_URL = IS_ODOO ? '' : API_BASE_URL;
+
+// Assets the game page does not load, left out of the Odoo build (which is
+// committed in xx_drankplanner/static/app). The old single and group bottle
+// images are only used by the PHP pages; their dummy.png is copied separately.
+// The bottle images (singles/v2) are stored in Odoo and passed to the page as
+// window.bottleImages.
+const ODOO_IGNORED_ASSETS = [
+  '**/.DS_Store',
+  'audio/**',
+  'items.*',
+  'items2.*',
+  'bottles/group/**',
+  'bottles/singles/*.png',
+  'bottles/singles/v2/**',
+];
+const ODOO_EXTRA_ASSETS = [
+  'bottles/group/dummy.png',
+  'bottles/singles/dummy.png',
+];
+
 const webpackConfig = {
   entry: {
     index: ['@babel/polyfill', path.resolve(__dirname, 'src/index.js')],
@@ -59,7 +92,8 @@ const webpackConfig = {
     new FriendlyErrorsWebpackPlugin(),
 
     new webpack.DefinePlugin({
-      __API_BASE_URL__: JSON.stringify(API_BASE_URL),
+      __API_BASE_URL__: JSON.stringify(COMPILED_API_BASE_URL),
+      __BACKEND__: JSON.stringify(BACKEND),
     }),
 
     new HtmlWebpackPlugin({
@@ -106,7 +140,14 @@ const webpackConfig = {
       {
         from: 'assets',
         to: 'assets',
+        ignore: IS_ODOO ? ODOO_IGNORED_ASSETS : [],
       },
+      ...(IS_ODOO
+        ? ODOO_EXTRA_ASSETS.map((file) => ({
+            from: `assets/${file}`,
+            to: `assets/${file}`,
+          }))
+        : []),
     ]),
     new CopyWebpackPlugin([
       {

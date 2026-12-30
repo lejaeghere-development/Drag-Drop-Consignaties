@@ -44,12 +44,16 @@ export default class Loader extends Phaser.Scene {
       `./assets/generic.json?v=${asset_version}`
     );
     //  this.load.plugin('rexdropshadowpipelineplugin', 'https://raw.githubusercontent.com/rexrainbow/phaser3-rex-notes/master/dist/rexdropshadowpipelineplugin.min.js', true);
+    // The Odoo page (xx_drankplanner) passes the bottle images stored in Odoo as
+    // window.bottleImages (bottle_key -> URL); drinks without one get the dummy.
+    const bottleImages = window.bottleImages || null;
     jsonData.forEach((json) => {
       if (json['bottle_key'].length > 0) {
-        this.load.image(
-          `${json['bottle_key']}_single`,
-          `./assets/bottles/singles/v2/${json['bottle_key']}.png?v=${asset_version}`
-        );
+        const url = bottleImages
+          ? bottleImages[json['bottle_key']] ||
+            `./assets/bottles/singles/dummy.png?v=${asset_version}`
+          : `./assets/bottles/singles/v2/${json['bottle_key']}.png?v=${asset_version}`;
+        this.load.image(`${json['bottle_key']}_single`, url);
         // this.load.image(
         //   `${json['bottle_key']}_group`,
         //   `./assets/bottles/group/${json['bottle_key']}.png?v=1.0`
